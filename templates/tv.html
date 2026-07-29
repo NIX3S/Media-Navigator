@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Media Navigator</title>
+<style>
+  :root {
+    --accent: #6c5ce7;
+    --accent2: #00d2ff;
+    --bg1: #0b0d17;
+    --bg2: #151a2e;
+    --card: rgba(255,255,255,.06);
+    --card-border: rgba(255,255,255,.08);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 20% 20%, var(--bg2), var(--bg1) 70%);
+    color: #fff;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+  }
+
+  #video {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    object-fit: cover; background: #000; z-index: 5; display: none;
+  }
+
+  .overlay {
+    position: fixed; top: 24px; left: 24px; z-index: 10;
+    background: rgba(10,10,20,.65); backdrop-filter: blur(10px);
+    padding: 12px 20px; border-radius: 12px; font-size: 20px;
+    border: 1px solid rgba(255,255,255,.12);
+    display: none;
+  }
+
+  .screen {
+    display: none; width: 100vw; height: 100vh; box-sizing: border-box;
+    padding: 60px; overflow-y: auto;
+    animation: fadeIn .35s ease;
+  }
+  .screen.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: none; } }
+
+  h1 {
+    text-align: center; font-weight: 300; letter-spacing: 2px;
+    font-size: 34px; margin-bottom: 4px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  .subtitle { text-align: center; opacity: .5; font-size: 15px; margin-bottom: 30px; }
+
+  .grid { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; margin-top: 20px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--card-border);
+    border-radius: 16px; padding: 26px 22px; width: 190px; text-align: center;
+    font-size: 17px; letter-spacing: .3px; cursor: pointer;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .card:hover { transform: translateY(-4px); background: rgba(255,255,255,.1); border-color: var(--accent); }
+  .card.focused {
+    border-color: var(--accent2); background: rgba(255,255,255,.14);
+    transform: translateY(-4px); box-shadow: 0 0 0 3px rgba(0,210,255,.35);
+  }
+
+  .status-dot {
+    position: fixed; bottom: 18px; right: 18px; z-index: 20; font-size: 13px;
+    background: rgba(10,10,20,.6); padding: 6px 12px; border-radius: 20px; opacity: .6;
+  }
+
+  #start-overlay {
+    position: fixed; inset: 0; z-index: 100; background: var(--bg1);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 24px; cursor: pointer;
+  }
+  #start-overlay button {
+    padding: 22px 44px; font-size: 22px; border: none; border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff;
+    letter-spacing: .5px;
+  }
+  #fullscreen-btn {
+    position: fixed; bottom: 18px; left: 18px; z-index: 20; font-size: 18px;
+    background: rgba(10,10,20,.6); border: none; color: #fff; padding: 8px 12px;
+    border-radius: 10px; opacity: .5;
+  }
+
+  .empty { text-align: center; opacity: .45; margin-top: 60px; font-size: 16px; }
+
+  .menu-icon { font-size: 40px; margin-bottom: 10px; display: block; }
+</style>
+</head>
+<body>
+  <div id="start-overlay">
+    <h1 style="margin:0">📺 MEDIA NAVIGATOR</h1>
+    <button onclick="startApp()">▶️ Démarrer en plein écran</button>
+  </div>
+  <button id="fullscreen-btn" onclick="requestFullscreenSafe()" title="Repasser en plein écran">⛶</button>
+
+  <video id="video" autoplay muted playsinline></video>
+  <div id="channel-overlay" class="overlay"></div>
+  <div id="status-dot" class="status-dot">🟡 connexion...</div>
+
+  <div id="screen-menu" class="screen active">
+    <h1>MEDIA NAVIGATOR</h1>
+    <p class="subtitle">Pilote-moi depuis la télécommande sur ton téléphone (/remote)</p>
+    <div class="grid">
+      <div class="card" onclick="cmd('mode',{mode:'tv'})"><span class="menu-icon">📺</span>TV</div>
+      <div class="card" onclick="cmd('mode',{mode:'games'})"><span class="menu-icon">🎮</span>Jeux</div>
+      <div class="card" onclick="cmd('mode',{mode:'streaming'})"><span class="menu-icon">🌐</span>Streaming</div>
+      <div class="card" onclick="cmd('mode',{mode:'files'})"><span class="menu-icon">🎞️</span>Fichiers</div>
+    </div>
+  </div>
+
+  <div id="screen-games" class="screen">
+    <h1>JEUX</h1>
+    <p class="subtitle">Clique un jeu, ou sélectionne-le depuis la télécommande</p>
+    <div class="grid" id="games-grid"></div>
+    <div class="grid"><div class="card" onclick="cmd('mode',{mode:'menu'})">⬅️ Retour</div></div>
+  </div>
+
+  <div id="screen-streaming" class="screen">
+    <h1>STREAMING</h1>
+    <p class="subtitle">Clique une app, ou sélectionne-la depuis la télécommande</p>
+    <div class="grid" id="streaming-grid"></div>
+    <div class="grid"><div class="card" onclick="cmd('mode',{mode:'menu'})">⬅️ Retour</div></div>
+  </div>
+
+  <div id="screen-files" class="screen">
+    <h1>FICHIERS</h1>
+    <p class="subtitle">Vidéos et photos locales</p>
+    <div class="grid" id="files-grid"></div>
+    <div class="grid"><div class="card" onclick="cmd('mode',{mode:'menu'})">⬅️ Retour</div></div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+const socket = io();
+const video = document.getElementById("video");
+const overlay = document.getElementById("channel-overlay");
+const statusDot = document.getElementById("status-dot");
+const screens = ["menu", "games", "streaming", "files"];
+let hls = null;
+let lastChannelUrl = null;
+let playingFile = false; // vrai tant qu'un fichier local est en cours de lecture
+
+function cmd(action, extra) {
+  socket.emit("command", Object.assign({ action }, extra || {}));
+}
+
+// Plein écran : les navigateurs exigent un VRAI clic de l'utilisateur sur
+// CETTE page pour l'autoriser — impossible de le déclencher depuis une
+// commande reçue par WebSocket (règle de sécurité, pas une limitation de
+// ce code). Comme cette page ne se recharge jamais entre les écrans
+// (menu/TV/jeux ne sont que des <div> qu'on bascule en JS), UN SEUL clic
+// au démarrage suffit : le plein écran reste actif pour tous les
+// changements d'écran suivants pilotés depuis la télécommande.
+function requestFullscreenSafe() {
+  const el = document.documentElement;
+  const request = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (request) request.call(el).catch(() => {});
+}
+
+function startApp() {
+  requestFullscreenSafe();
+  document.getElementById("start-overlay").style.display = "none";
+}
+
+socket.on("connect", () => { statusDot.innerText = "🟢 connecté"; });
+socket.on("disconnect", () => { statusDot.innerText = "🔴 déconnecté"; });
+socket.on("connect_error", (err) => {
+  statusDot.innerText = "🔴 erreur connexion";
+  console.error("[tv] Erreur de connexion :", err.message || err);
+});
+
+// --- Navigation au menu (flèches/entrée de la télécommande) ------------
+// Simplification volontaire : une simple liste ordonnée (pas de vraie
+// grille 2D), gauche/haut = précédent, droite/bas = suivant, ça boucle.
+let focusIndex = 0;
+let currentMode = "menu";
+
+function currentCards() {
+  const activeScreen = document.querySelector(".screen.active");
+  return activeScreen ? Array.from(activeScreen.querySelectorAll(".card")) : [];
+}
+
+function updateFocusVisual() {
+  const cards = currentCards();
+  cards.forEach((c, i) => c.classList.toggle("focused", i === focusIndex));
+}
+
+function moveFocus(delta) {
+  const cards = currentCards();
+  if (cards.length === 0) return;
+  focusIndex = (focusIndex + delta + cards.length) % cards.length;
+  updateFocusVisual();
+}
+
+function selectFocused() {
+  const cards = currentCards();
+  if (cards[focusIndex]) cards[focusIndex].click();
+}
+
+socket.on("nav", (data) => {
+  const dir = data.direction;
+  if (dir === "up" || dir === "left") moveFocus(-1);
+  else if (dir === "down" || dir === "right") moveFocus(1);
+  else if (dir === "enter") selectFocused();
+  else if (dir === "back") cmd("mode", { mode: "menu" });
+});
+
+// Le vrai clavier du PC fonctionne aussi (si la fenêtre a le focus)
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowUp" || e.key === "ArrowLeft") moveFocus(-1);
+  else if (e.key === "ArrowDown" || e.key === "ArrowRight") moveFocus(1);
+  else if (e.key === "Enter") selectFocused();
+  else if (e.key === "Escape") cmd("mode", { mode: "menu" });
+});
+
+function render(mode) {
+  const showVideo = (mode === "tv") || (mode === "files" && playingFile);
+  video.style.display = showVideo ? "block" : "none";
+  overlay.style.display = (mode === "tv") ? "block" : "none";
+  screens.forEach(s => {
+    document.getElementById("screen-" + s).classList.toggle("active", mode === s);
+  });
+}
+
+function playChannel(channel) {
+  if (!channel) {
+    overlay.innerText = "Aucune chaîne configurée (vérifie config.py)";
+    overlay.style.display = "block";
+    return;
+  }
+  if (channel.url === lastChannelUrl) return;
+  lastChannelUrl = channel.url;
+  overlay.innerText = "Chaîne " + (channel.index + 1) + "/" + channel.total + " — " + channel.name;
+
+  if (hls) { hls.destroy(); hls = null; }
+  if (Hls.isSupported()) {
+    hls = new Hls();
+    hls.loadSource(channel.url);
+    hls.attachMedia(video);
+  } else {
+    video.src = channel.url;
+  }
+  video.muted = false;
+  video.play().catch(() => {});
+}
+
+socket.on("state_update", (state) => {
+  if (state.mode !== "files") playingFile = false;
+  if (state.mode !== currentMode) focusIndex = 0;
+  currentMode = state.mode;
+  render(state.mode);
+  updateFocusVisual();
+  if (state.mode === "tv") playChannel(state.channel);
+});
+
+socket.on("play_file", (data) => {
+  playingFile = true;
+  lastChannelUrl = null;
+  if (hls) { hls.destroy(); hls = null; }
+  video.style.display = "block";
+  video.src = "/media/" + encodeURIComponent(data.filename);
+  video.muted = false;
+  video.play().catch(() => {});
+});
+
+function loadGrid(url, gridId, dataKey, action, argKey) {
+  fetch(url).then(r => r.json()).then(data => {
+    const grid = document.getElementById(gridId);
+    grid.innerHTML = "";
+    const list = data[dataKey] || [];
+    if (list.length === 0) {
+      grid.innerHTML = '<p class="empty">Rien à afficher (vérifie config.py)</p>';
+      return;
+    }
+    list.forEach(item => {
+      const name = item.name || item;
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerText = name;
+      if (action) card.onclick = () => cmd(action, { [argKey]: name });
+      grid.appendChild(card);
+    });
+    updateFocusVisual();
+  });
+}
+loadGrid("/api/games", "games-grid", "games", "game_launch", "name");
+loadGrid("/api/streams", "streaming-grid", "streams", "stream_open", "name");
+loadGrid("/api/files", "files-grid", "files", "file_play", "name");
+</script>
+</body>
+</html>

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Télécommande</title>
+<style>
+  :root {
+    --accent: #6c5ce7;
+    --accent2: #00d2ff;
+    --bg1: #0b0d17;
+    --bg2: #161b2e;
+    --surface: #1b2036;
+    --surface-hi: #262c48;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Segoe UI", Roboto, Arial, sans-serif; text-align: center;
+    background: radial-gradient(circle at 30% 0%, var(--bg2), var(--bg1) 65%);
+    color: #fff; margin: 0; padding: 14px 12px 28px; min-height: 100vh;
+  }
+  h2 {
+    font-weight: 300; letter-spacing: 1px; margin: 6px 0 16px; font-size: 20px;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  .tabs {
+    display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; justify-content: center;
+    background: var(--surface); padding: 6px; border-radius: 14px;
+  }
+  .tabs button {
+    flex: 1; min-width: 62px; padding: 10px 4px; border: none; border-radius: 10px;
+    background: transparent; color: #aab; font-size: 12.5px; font-weight: 600;
+    transition: background .15s ease, color .15s ease;
+  }
+  .tabs button.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+
+  .panel { display: none; animation: fadeIn .25s ease; }
+  .panel.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .dpad {
+    display: grid; grid-template-columns: 74px 74px 74px; grid-template-rows: 74px 74px 74px;
+    gap: 8px; justify-content: center; margin: 24px auto;
+  }
+  .dpad button {
+    font-size: 26px; border: none; border-radius: 16px; background: var(--surface);
+    color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.3);
+  }
+  .dpad button:active { background: var(--accent); transform: translateY(1px); box-shadow: none; }
+  #btn-enter { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+  .row button {
+    padding: 15px 20px; border: none; border-radius: 12px; background: var(--surface);
+    color: #fff; font-size: 15px; font-weight: 500; box-shadow: 0 2px 0 rgba(0,0,0,.3);
+  }
+  .row button:active { background: var(--surface-hi); transform: translateY(1px); box-shadow: none; }
+
+  .mousepad {
+    width: 94%; height: 210px; background: var(--surface); border: 1px solid rgba(255,255,255,.06);
+    border-radius: 18px; margin: 16px auto; touch-action: none;
+    display: flex; align-items: center; justify-content: center; color: #556; font-size: 14px;
+  }
+
+  input[type=text] {
+    padding: 14px; font-size: 16px; width: 78%; border-radius: 12px; border: none;
+    background: var(--surface); color: #fff;
+  }
+  input[type=text]::placeholder { color: #778; }
+
+  .list button {
+    display: block; width: 94%; margin: 8px auto; padding: 15px; background: var(--surface);
+    border: none; border-radius: 12px; color: #fff; font-size: 15.5px; text-align: left;
+    box-shadow: 0 2px 0 rgba(0,0,0,.3);
+  }
+  .list button:active { background: var(--surface-hi); }
+
+  #numpad { display: grid; grid-template-columns: repeat(3, 68px); gap: 9px; justify-content: center; margin: 16px auto; }
+  #numpad button {
+    padding: 17px; font-size: 20px; border: none; border-radius: 12px; background: var(--surface);
+    color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,.3);
+  }
+  #numpad button:active { background: var(--accent); }
+  #channel-buffer { font-size: 26px; margin: 8px 0; min-height: 30px; letter-spacing: 4px; opacity: .9; }
+  .empty { opacity: .45; margin-top: 20px; }
+
+  .source-toggle { display: flex; gap: 8px; margin-bottom: 14px; }
+  .source-toggle button {
+    flex: 1; padding: 12px 8px; border: none; border-radius: 12px; background: var(--surface);
+    color: #aab; font-size: 13.5px; font-weight: 600;
+  }
+  .source-toggle button.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+
+  select {
+    width: 94%; padding: 14px; font-size: 15px; border-radius: 12px; border: none;
+    background: var(--surface); color: #fff; margin: 8px 0; appearance: none;
+  }
+
+  .status {
+    display: inline-block; padding: 6px 14px; border-radius: 20px; font-size: 12.5px;
+    margin-bottom: 14px; font-weight: 600;
+  }
+  .status-connecting { background: rgba(255,193,7,.15); color: #ffc107; }
+  .status-ok { background: rgba(46,204,113,.15); color: #2ecc71; }
+  .status-error { background: rgba(231,76,60,.15); color: #e74c3c; }
+</style>
+</head>
+<body>
+<h2>📱 TÉLÉCOMMANDE</h2>
+<div id="status" class="status status-connecting">🟡 Connexion en cours...</div>
+
+<div class="tabs">
+  <button data-tab="nav" class="active">Nav</button>
+  <button data-tab="tv">TV</button>
+  <button data-tab="mouse">Souris</button>
+  <button data-tab="text">Texte</button>
+  <button data-tab="games">Jeux</button>
+  <button data-tab="stream">Stream</button>
+  <button data-tab="files">Fichiers</button>
+</div>
+
+<div class="panel active" id="panel-nav">
+  <div class="dpad">
+    <span></span><button onclick="cmd('nav',{direction:'up'})">⬆️</button><span></span>
+    <button onclick="cmd('nav',{direction:'left'})">⬅️</button>
+    <button id="btn-enter" onclick="cmd('nav',{direction:'enter'})">⏎</button>
+    <button onclick="cmd('nav',{direction:'right'})">➡️</button>
+    <span></span><button onclick="cmd('nav',{direction:'down'})">⬇️</button><span></span>
+  </div>
+  <div class="row">
+    <button onclick="cmd('nav',{direction:'back'})">⛔ Retour</button>
+    <button onclick="cmd('mode',{mode:'menu'})">🏠 Menu</button>
+  </div>
+  <div class="row">
+    <button onclick="cmd('key',{key:'f11'})">⛶ Plein écran</button>
+  </div>
+  <div class="row">
+    <button onclick="cmd('volume',{delta:1})">🔊 Vol +</button>
+    <button onclick="cmd('volume',{delta:-1})">🔉 Vol -</button>
+  </div>
+</div>
+
+<div class="panel" id="panel-tv">
+  <div class="source-toggle">
+    <button id="src-local" class="active" onclick="selectLocalSource()">📁 Chaînes locales</button>
+    <button id="src-iptv" onclick="showCountryPicker()">🌍 IPTV monde</button>
+  </div>
+
+  <div id="country-picker" style="display:none">
+    <select id="country-select"><option>Chargement des pays...</option></select>
+  </div>
+
+  <div id="channel-picker" style="display:none">
+    <select id="channel-select"><option>—</option></select>
+  </div>
+
+  <div class="row">
+    <button onclick="cmd('channel_delta',{delta:1})">CH +</button>
+    <button onclick="cmd('channel_delta',{delta:-1})">CH -</button>
+  </div>
+  <div id="channel-buffer"></div>
+  <div id="numpad"></div>
+  <div class="row">
+    <button onclick="submitChannel()">✅ Aller à la chaîne</button>
+    <button onclick="clearChannel()">✖ Effacer</button>
+  </div>
+</div>
+
+<div class="panel" id="panel-mouse">
+  <div class="mousepad" id="mousepad">glisse le doigt ici</div>
+  <div class="row">
+    <button onclick="cmd('mouse',{mouse_action:'left_click'})">🖱️ Clic gauche</button>
+    <button onclick="cmd('mouse',{mouse_action:'right_click'})">🖱️ Clic droit</button>
+  </div>
+</div>
+
+<div class="panel" id="panel-text">
+  <input type="text" id="text-input" placeholder="Texte à envoyer...">
+  <div class="row"><button onclick="sendText()">✉️ Envoyer</button></div>
+</div>
+
+<div class="panel list" id="panel-games"></div>
+<div class="panel list" id="panel-stream"></div>
+<div class="panel list" id="panel-files"></div>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script>
+const socket = io();
+const statusEl = document.getElementById("status");
+
+socket.on("connect", () => {
+  statusEl.className = "status status-ok";
+  statusEl.innerText = "🟢 Connecté au serveur";
+  console.log("[remote] Connecté, socket id =", socket.id);
+});
+
+socket.on("disconnect", (reason) => {
+  statusEl.className = "status status-error";
+  statusEl.innerText = "🔴 Déconnecté (" + reason + ")";
+  console.warn("[remote] Déconnecté :", reason);
+});
+
+socket.on("connect_error", (err) => {
+  statusEl.className = "status status-error";
+  statusEl.innerText = "🔴 Erreur de connexion — vérifie que tu es sur le même wifi";
+  console.error("[remote] Erreur de connexion :", err.message || err);
+});
+
+function cmd(action, extra) {
+  const payload = Object.assign({ action }, extra || {});
+  console.log("[remote] Commande envoyée :", payload, "| connecté:", socket.connected);
+  socket.emit("command", payload);
+}
+
+// Onglets
+document.querySelectorAll(".tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+// Pavé numérique pour changer de chaîne directement
+let channelBuffer = "";
+const numpad = document.getElementById("numpad");
+for (let i = 1; i <= 9; i++) {
+  const b = document.createElement("button");
+  b.innerText = i;
+  b.onclick = () => appendDigit(i);
+  numpad.appendChild(b);
+}
+const zero = document.createElement("button");
+zero.innerText = "0";
+zero.onclick = () => appendDigit(0);
+numpad.appendChild(zero);
+
+function appendDigit(d) {
+  channelBuffer += d;
+  document.getElementById("channel-buffer").innerText = channelBuffer;
+}
+function clearChannel() {
+  channelBuffer = "";
+  document.getElementById("channel-buffer").innerText = "";
+}
+function submitChannel() {
+  if (channelBuffer) {
+    cmd("channel_set", { num: parseInt(channelBuffer, 10) - 1 });
+    clearChannel();
+  }
+}
+
+// --- Source de chaînes : locale vs iptv-org par pays -----------------
+
+const countryPicker = document.getElementById("country-picker");
+const channelPicker = document.getElementById("channel-picker");
+const countrySelect = document.getElementById("country-select");
+const channelSelect = document.getElementById("channel-select");
+let countriesLoaded = false;
+
+function setActiveSourceButton(id) {
+  document.getElementById("src-local").classList.toggle("active", id === "src-local");
+  document.getElementById("src-iptv").classList.toggle("active", id === "src-iptv");
+}
+
+function selectLocalSource() {
+  setActiveSourceButton("src-local");
+  countryPicker.style.display = "none";
+  channelPicker.style.display = "block"; // BUG corrigé : elle restait cachée
+  fetch("/api/select-source?source=local")
+    .then(r => r.json())
+    .then(data => fillChannelSelect(data.channels));
+}
+
+function loadCountries(preselectCode) {
+  return fetch("/api/countries").then(r => r.json()).then(data => {
+    countrySelect.innerHTML = "";
+    if (!data.countries || data.countries.length === 0) {
+      countrySelect.innerHTML = "<option>Impossible de charger les pays (pas d'accès internet ?)</option>";
+      return;
+    }
+    data.countries.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c.code;
+      opt.innerText = (c.flag ? c.flag + " " : "") + c.name;
+      countrySelect.appendChild(opt);
+    });
+    countriesLoaded = true;
+    if (preselectCode) countrySelect.value = preselectCode;
+  });
+}
+
+function showCountryPicker() {
+  setActiveSourceButton("src-iptv");
+  countryPicker.style.display = "block";
+  channelPicker.style.display = "block";
+  if (!countriesLoaded) {
+    loadCountries().then(onCountryChange); // charge directement le premier pays de la liste
+  }
+}
+
+// Au chargement de la page, on reflète l'état réel du serveur (utile si
+// une autre chaîne était déjà sélectionnée depuis un autre appareil) au
+// lieu de forcer un retour aux chaînes locales à chaque ouverture de la
+// page.
+fetch("/api/channels").then(r => r.json()).then(data => {
+  if (data.source === "iptv" && data.country_code) {
+    setActiveSourceButton("src-iptv");
+    countryPicker.style.display = "block";
+    channelPicker.style.display = "block";
+    fillChannelSelect(data.channels);
+    loadCountries(data.country_code);
+  } else {
+    channelPicker.style.display = "block";
+    fillChannelSelect(data.channels);
+  }
+});
+
+countrySelect.addEventListener("change", onCountryChange);
+
+function onCountryChange() {
+  const code = countrySelect.value;
+  if (!code) return;
+  channelSelect.innerHTML = "<option>Chargement des chaînes...</option>";
+  fetch(`/api/select-source?source=iptv&country=${encodeURIComponent(code)}`)
+    .then(r => r.json())
+    .then(data => fillChannelSelect(data.channels));
+}
+
+function fillChannelSelect(list) {
+  channelSelect.innerHTML = "";
+  if (!list || list.length === 0) {
+    channelSelect.innerHTML = "<option>Aucune chaîne trouvée</option>";
+    return;
+  }
+  list.forEach(ch => {
+    const opt = document.createElement("option");
+    opt.value = ch.index;
+    opt.innerText = ch.name;
+    channelSelect.appendChild(opt);
+  });
+}
+
+channelSelect.addEventListener("change", () => {
+  const num = parseInt(channelSelect.value, 10);
+  if (!isNaN(num)) cmd("channel_set", { num });
+});
+
+// Pavé tactile souris — throttlé pour ne pas saturer le réseau/WebSocket :
+// un smartphone peut générer des dizaines de touchmove par seconde, on ne
+// garde qu'un envoi toutes les ~35ms (~28 mises à jour/s, fluide mais léger).
+const pad = document.getElementById("mousepad");
+let lastX = null, lastY = null, lastSend = 0;
+const MOUSE_THROTTLE_MS = 35;
+
+pad.addEventListener("touchstart", e => {
+  const t = e.touches[0];
+  lastX = t.clientX; lastY = t.clientY;
+});
+pad.addEventListener("touchmove", e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  const dx = t.clientX - lastX, dy = t.clientY - lastY;
+  lastX = t.clientX; lastY = t.clientY;
+
+  const now = performance.now();
+  if (now - lastSend < MOUSE_THROTTLE_MS) return;
+  lastSend = now;
+  cmd("mouse", { mouse_action: "move", x: dx, y: dy, sensitivity: 1.5 });
+}, { passive: false });
+
+function sendText() {
+  const val = document.getElementById("text-input").value;
+  if (val) {
+    cmd("text", { text: val });
+    document.getElementById("text-input").value = "";
+  }
+}
+
+// Listes dynamiques (jeux / streaming / fichiers)
+function loadList(url, panelId, dataKey, action, argKey) {
+  fetch(url).then(r => r.json()).then(data => {
+    const list = data[dataKey] || [];
+    const panel = document.getElementById(panelId);
+    panel.innerHTML = "";
+    if (list.length === 0) {
+      panel.innerHTML = "<p class='empty'>Rien à afficher</p>";
+      return;
+    }
+    list.forEach(item => {
+      const name = item.name || item;
+      const b = document.createElement("button");
+      b.innerText = name;
+      b.onclick = () => cmd(action, { [argKey]: name });
+      panel.appendChild(b);
+    });
+  });
+}
+loadList("/api/games", "panel-games", "games", "game_launch", "name");
+loadList("/api/streams", "panel-stream", "streams", "stream_open", "name");
+loadList("/api/files", "panel-files", "files", "file_play", "name");
+</script>
+</body>
+</html>
